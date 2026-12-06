@@ -1143,6 +1143,7 @@ namespace SimplePad.ViewModels
             CurrentPath = path;
 
             MainTextDocument.Text = File.ReadAllText(CurrentPath);
+            MainTextDocument.UndoStack.ClearAll();
 
             _initialText = MainTextDocument.Text;
             IsTextChanged = false;
