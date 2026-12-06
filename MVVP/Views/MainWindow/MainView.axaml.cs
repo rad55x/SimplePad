@@ -6,14 +6,14 @@ using Avalonia.Svg.Skia;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Search;
+using CommunityToolkit.Mvvm.DependencyInjection;
 using SimplePad.EventHandlers;
-using SimplePad.Transformers;
 using SimplePad.Services;
+using SimplePad.Transformers;
 using SimplePad.ViewModels;
 using System;
 using System.ComponentModel;
 using System.Linq;
-
 using static SimplePad.Views.ViewUtils;
 
 namespace SimplePad.Views
@@ -443,12 +443,18 @@ namespace SimplePad.Views
             //
 
             // Replace all occurrences of the search text with the replacement text
-            foreach (var result in results)
+            MainTextEditor.Document.BeginUpdate();
+            try
             {
-                MainTextEditor.Select(result.Offset, result.Length);
-                MainTextEditor.TextArea.Caret.Offset = result.Offset;
-                MainTextEditor.TextArea.Caret.BringCaretToView();
-                MainTextEditor.SelectedText = e.ReplaceText;
+                for (int i = results.Count - 1; i >= 0; i--)
+                {
+                    var result = results[i];
+                    MainTextEditor.Document.Replace(result.Offset, result.Length, e.ReplaceText);
+                }
+            }
+            finally
+            {
+                MainTextEditor.Document.EndUpdate();
             }
             //
         }
