@@ -58,7 +58,7 @@ namespace SimplePad
 
                     if (!string.IsNullOrEmpty(filePath))
                     {
-                        new Task(async () => await MainDataContext.OpenFileAsync(filePath)).Start();
+                        _ = MainDataContext.OpenFileAsync(filePath);
                     }
                 }
                 //
