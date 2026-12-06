@@ -57,8 +57,8 @@ namespace SimplePad.ViewModels
         
         private ObservableCollection<FileExtensionItem> _fileExtensions = [];
 
-        private TextDocument _mainTextDocument = new();
-        private TextDocument _searchResultsDocument = new();
+        private readonly TextDocument _mainTextDocument = new();
+        private readonly TextDocument _searchResultsDocument = new();
 
         private CancellationTokenSource? _fileProcessingCancellationTokenSource;
         #endregion
@@ -444,7 +444,7 @@ namespace SimplePad.ViewModels
                 if (!await CallSaveWarning()) return;
             }
 
-            OpenFile(paths[0]);
+            await OpenFileAsync(paths[0]);
         }
 
         /// <summary>
@@ -467,6 +467,10 @@ namespace SimplePad.ViewModels
                 IsTextChanged = false;
             }
             catch (UnauthorizedAccessException)
+            {
+                await SaveAsCommand();
+            }
+            catch (IOException)
             {
                 await SaveAsCommand();
             }
@@ -719,7 +723,7 @@ namespace SimplePad.ViewModels
                             //
 
                             // Accumulate results in batch builder
-                            batchBuilder.Append(resultsBuilder.ToString());
+                            batchBuilder.Append(resultsBuilder);
                             resultsBuilder.Clear();
 
                             filesProcessed++;
@@ -877,7 +881,7 @@ namespace SimplePad.ViewModels
                             //
 
                             // Accumulate results in batch builder
-                            batchBuilder.Append(resultsBuilder.ToString());
+                            batchBuilder.Append(resultsBuilder);
                             resultsBuilder.Clear();
 
                             filesProcessed++;
@@ -1019,7 +1023,7 @@ namespace SimplePad.ViewModels
         {
             if (Application.Current is { } app)
             {
-                SettingsService.UserSettings.UISettings.IsLightTheme = app.ActualThemeVariant == ThemeVariant.Light ? false : true;
+                SettingsService.UserSettings.UISettings.IsLightTheme = app.ActualThemeVariant != ThemeVariant.Light;
                 app.RequestedThemeVariant = SettingsService.UserSettings.UISettings.IsLightTheme ? ThemeVariant.Light : ThemeVariant.Dark;
             }
         }
@@ -1137,12 +1141,11 @@ namespace SimplePad.ViewModels
         /// Opens a file at the specified <paramref name="path"/> and loads its content into the <see cref="MainTextDocument"/>.
         /// </summary>
         /// <param name="path">The path to the file to open.</param>
-        /// <returns>A task representing the asynchronous operation.</returns>
-        public void OpenFile(string path)
+        public async Task OpenFileAsync(string path, CancellationToken cancellationToken = default)
         {
             CurrentPath = path;
 
-            MainTextDocument.Text = File.ReadAllText(CurrentPath);
+            MainTextDocument.Text = await ReadAllTextSharedAsync(path, cancellationToken);
             MainTextDocument.UndoStack.ClearAll();
 
             _initialText = MainTextDocument.Text;
@@ -1198,6 +1201,44 @@ namespace SimplePad.ViewModels
         private string NormalizeLineEndings(string text)
         {
             return text.Replace("\r\n", "\n").Replace("\r", "\n");
+        }
+
+        /// <summary>
+        /// Reads the content of a file at the specified <paramref name="path"/> asynchronously, allowing shared access to the file while reading.
+        /// <br/><br/>
+        /// It retries reading the file up to a maximum number of attempts in case of an <see cref="IOException"/>.
+        /// </summary>
+        /// <param name="path"></param>
+        /// <param name="ct"></param>
+        /// <returns></returns>
+        private static async Task<string> ReadAllTextSharedAsync(string path, CancellationToken ct)
+        {
+            const int maxAttempts = 3;
+            const int delayMs = 50;
+
+            for (int i = 1; i <= maxAttempts; i++)
+            {
+                try
+                {
+                    var options = new FileStreamOptions
+                    {
+                        Mode = FileMode.Open,
+                        Access = FileAccess.Read,
+                        Share = FileShare.ReadWrite | FileShare.Delete,
+                        Options = FileOptions.Asynchronous | FileOptions.SequentialScan
+                    };
+
+                    using var stream = new FileStream(path, options);
+                    using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                    return await reader.ReadToEndAsync(ct);
+                }
+                catch (IOException) when (i < maxAttempts)
+                {
+                    await Task.Delay(delayMs * i, ct);
+                }
+            }
+
+            throw new IOException($"Failed to read file '{path}' after {maxAttempts} attempts.");
         }
 
         /// <summary>
@@ -1298,8 +1339,7 @@ namespace SimplePad.ViewModels
                 foreach (var lineMatch in lineMatches)
                 {
                     int matchPositionInLine = lineMatch.Offset - line.Offset;
-                    newLineText = newLineText.Substring(0, matchPositionInLine) + replaceText +
-                                 newLineText.Substring(matchPositionInLine + lineMatch.Length);
+                    newLineText = string.Concat(newLineText.AsSpan(0, matchPositionInLine), replaceText, newLineText.AsSpan(matchPositionInLine + lineMatch.Length));
                 }
                 //
 
@@ -1378,8 +1418,7 @@ namespace SimplePad.ViewModels
         /// <summary>
         /// Cleans up resources and forces garbage collection.
         /// </summary>
-        private void CleanupResources(StringBuilder resultsBuilder, StringBuilder batchBuilder,
-            List<string> files, List<string> selectedExtensions, object? strategy)
+        private void CleanupResources(StringBuilder resultsBuilder, StringBuilder batchBuilder, List<string> files, List<string> selectedExtensions, object? strategy)
         {
             // Clean up resources
             resultsBuilder.Clear();

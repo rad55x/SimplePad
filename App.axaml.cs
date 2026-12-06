@@ -10,6 +10,7 @@ using SimplePad.Services;
 using SimplePad.ViewModels;
 using SimplePad.Views;
 using System.Linq;
+using System.Threading.Tasks;
 using static SimplePad.Views.ViewUtils;
 
 namespace SimplePad
@@ -53,11 +54,11 @@ namespace SimplePad
                 // Process command-line arguments to open a file if provided
                 if (Args != null)
                 {
-                    string? filePath = Args.FirstOrDefault(a => !a.StartsWith("-"));
+                    string? filePath = Args.FirstOrDefault(a => !a.StartsWith('-'));
 
                     if (!string.IsNullOrEmpty(filePath))
                     {
-                        MainDataContext.OpenFile(filePath);
+                        new Task(async () => await MainDataContext.OpenFileAsync(filePath)).Start();
                     }
                 }
                 //
@@ -81,7 +82,7 @@ namespace SimplePad
         {
             if (sender is MenuFlyout menu)
             {
-                foreach (Control? item in menu.Items)
+                foreach (Control? item in menu.Items.Cast<Control?>())
                 {
                     if (item is MenuItem menuItem)
                     {

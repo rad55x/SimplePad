@@ -318,10 +318,7 @@ namespace SimplePad.Views
 
             var result = strategy.FindNext(MainTextEditor.Document, MainTextEditor.CaretOffset + 1, MainTextEditor.Document.TextLength);
 
-            if (result == null)
-            {
-                result = strategy.FindNext(MainTextEditor.Document, 0, MainTextEditor.CaretOffset + searchText.Length);
-            }
+            result ??= strategy.FindNext(MainTextEditor.Document, 0, MainTextEditor.CaretOffset + searchText.Length);
             //
 
             // Select the found result in the text editor
@@ -359,10 +356,7 @@ namespace SimplePad.Views
 
             var result = allResults.Where(r => r.Offset < MainTextEditor.CaretOffset).LastOrDefault();
 
-            if (result == null)
-            {
-                result = allResults.Last();
-            }
+            result ??= allResults.Last();
             //
 
             // Select the found result in the text editor
