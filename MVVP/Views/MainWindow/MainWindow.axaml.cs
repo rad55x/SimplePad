@@ -4,6 +4,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using AvaloniaEdit;
+using AvaloniaEdit.Editing;
 using SimplePad.Services;
 using SimplePad.ViewModels;
 using System;
@@ -53,7 +55,13 @@ namespace SimplePad.Views
         {
             InitializeComponent();
 
+            // Add event handlers
             AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+            AddHandler(TextBox.CopyingToClipboardEvent, async (_, _) =>
+            {
+                if (Clipboard is not null) await Clipboard.FlushAsync();
+            }, RoutingStrategies.Bubble, handledEventsToo: true);
+            //
 
             // Load placement & size settings
             if (SettingsService.UserSettings.UISettings.MainWindowX != -1 && SettingsService.UserSettings.UISettings.MainWindowY != -1)

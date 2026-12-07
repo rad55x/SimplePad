@@ -1,10 +1,12 @@
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Svg.Skia;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
+using AvaloniaEdit.Editing;
 using AvaloniaEdit.Search;
 using CommunityToolkit.Mvvm.DependencyInjection;
 using SimplePad.EventHandlers;
@@ -38,6 +40,22 @@ namespace SimplePad.Views
         public MainView()
         {
             InitializeComponent();
+
+            // Add event handlers for text copied events to ensure clipboard is flushed after copying text
+            MainTextEditor.TextArea.TextCopied += async (_, _) =>
+            {
+                var clipboard = TopLevel.GetTopLevel(MainTextEditor)?.Clipboard;
+
+                if (clipboard is not null) await clipboard.FlushAsync();
+            };
+
+            SearchResultsViewer.TextArea.TextCopied += async (_, _) =>
+            {
+                var clipboard = TopLevel.GetTopLevel(SearchResultsViewer)?.Clipboard;
+
+                if (clipboard is not null) await clipboard.FlushAsync();
+            };
+            //
 
             // Add transformers
             SearchResultsViewer.TextArea.TextView.LineTransformers.Add(
